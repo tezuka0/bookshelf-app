@@ -2,64 +2,112 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreBookRequest;
+use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
-use Illuminate\Http\Request;
+use App\Models\Genre;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class BookController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * 書籍一覧（/ と /books の両方で表示）。
      */
-    public function index()
+    public function index(): View
     {
-        //
+        $books = Book::with('genres')
+            ->withAvg('reviews', 'rating')
+            ->latest()
+            ->paginate(10);
+
+        return view('books.index', compact('books'));
     }
 
     /**
-     * Show the form for creating a new resource.
+     * 書籍登録フォーム。
      */
-    public function create()
+    public function create(): View
     {
-        //
+        $genres = Genre::orderBy('id')->get();
+
+        return view('books.create', compact('genres'));
     }
 
     /**
-     * Store a newly created resource in storage.
+     * 書籍を登録し、登録した書籍の詳細画面へ戻る。
      */
-    public function store(Request $request)
+    public function store(StoreBookRequest $request): RedirectResponse
     {
-        //
+        $book = DB::transaction(function () use ($request) {
+            $book = $request->user()->books()->create($request->safe()->except('genres'));
+            $book->genres()->sync($request->validated('genres'));
+
+            return $book;
+        });
+
+        return redirect()
+            ->route('books.show', $book)
+            ->with('success', '書籍を登録しました。');
     }
 
     /**
-     * Display the specified resource.
+     * 書籍詳細（レビュー一覧つき）。
      */
-    public function show(Book $book)
+    public function show(Book $book): View
     {
-        //
+        $book->load([
+            'genres',
+            'reviews' => fn ($query) => $query->latest(),
+            'reviews.user',
+            'reviews.likedByUsers',
+        ]);
+
+        return view('books.show', compact('book'));
     }
 
     /**
-     * Show the form for editing the specified resource.
+     * 書籍編集フォーム（登録者本人のみ。他人は 403）。
      */
-    public function edit(Book $book)
+    public function edit(Book $book): View
     {
-        //
+        $this->authorize('update', $book);
+
+        $genres = Genre::orderBy('id')->get();
+
+        return view('books.edit', compact('book', 'genres'));
     }
 
     /**
-     * Update the specified resource in storage.
+     * 書籍を更新し、書籍詳細画面へ戻る（登録者本人のみ。他人は 403）。
      */
-    public function update(Request $request, Book $book)
+    public function update(UpdateBookRequest $request, Book $book): RedirectResponse
     {
-        //
+        $this->authorize('update', $book);
+
+        DB::transaction(function () use ($request, $book) {
+            $book->update($request->safe()->except('genres'));
+            $book->genres()->sync($request->validated('genres'));
+        });
+
+        return redirect()
+            ->route('books.show', $book)
+            ->with('success', '書籍情報を更新しました。');
     }
 
     /**
-     * Remove the specified resource from storage.
+     * 書籍を削除し、書籍一覧へ戻る（登録者本人のみ。他人は 403）。
+     * ジャンルの紐付け・レビュー・お気に入りは外部キーの cascadeOnDelete で一緒に消える。
      */
-    public function destroy(Book $book)
+    public function destroy(Book $book): RedirectResponse
     {
-        //
+        $this->authorize('delete', $book);
+
+        $book->delete();
+
+        return redirect()
+            ->route('books.index')
+            ->with('success', '書籍を削除しました。');
     }
 }
