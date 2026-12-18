@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+
+class Review extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'book_id',
+        'rating',
+        'comment',
+    ];
+
+    // レビューの投稿者（reviews.user_id -> users.id）のリレーション
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    // レビューが属する書籍（reviews.book_id -> books.id）のリレーション
+    public function book(): BelongsTo
+    {
+        return $this->belongsTo(Book::class);
+    }
+
+    // レビューとユーザーの中間テーブル（review_likes）とのリレーション
+    public function likedByUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'review_likes')->withTimestamps();
+    }
+}
