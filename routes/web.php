@@ -1,5 +1,11 @@
 <?php
 
+use App\Http\Controllers\BookController;
+use App\Http\Controllers\FavoriteController;
+use App\Http\Controllers\GenreController;
+use App\Http\Controllers\RankingController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\ReviewLikeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -13,6 +19,43 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::get('/', function () {
-    return view('welcome');
+// ---------------------------------------------------------------
+// 公開（ログイン不要）
+// ---------------------------------------------------------------
+
+// トップ（書籍一覧）
+Route::get('/', [BookController::class, 'index']);
+
+// 書籍一覧・詳細
+// {book} は数字のみ受け付け、/books/create などが show に流れないようにする
+Route::resource('books', BookController::class)
+    ->only(['index', 'show'])
+    ->where(['book' => '[0-9]+']);
+
+// ランキング
+Route::get('/ranking', [RankingController::class, 'index'])->name('ranking.index');
+
+// ---------------------------------------------------------------
+// 認証（ログイン必須）
+// ---------------------------------------------------------------
+
+Route::middleware('auth')->group(function () {
+    // 書籍の登録・編集・削除
+    Route::resource('books', BookController::class)->except(['index', 'show']);
+
+    // レビューの投稿（書籍にひも付く）
+    Route::post('/books/{book}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+
+    // レビューの編集・更新・削除
+    Route::resource('reviews', ReviewController::class)->only(['edit', 'update', 'destroy']);
+
+    // レビューへのいいね（付ける／外す）
+    Route::post('/reviews/{review}/like', [ReviewLikeController::class, 'toggle'])->name('reviews.like');
+
+    // お気に入り一覧・お気に入り登録（付ける／外す）
+    Route::get('/favorites', [FavoriteController::class, 'index'])->name('favorites.index');
+    Route::post('/books/{book}/favorites', [FavoriteController::class, 'toggle'])->name('favorites.toggle');
+
+    // ジャンル管理
+    Route::resource('genres', GenreController::class);
 });
