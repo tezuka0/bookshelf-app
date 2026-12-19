@@ -3,22 +3,35 @@
 namespace App\Http\Controllers;
 
 use App\Models\Book;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class FavoriteController extends Controller
 {
     /**
-     * ログインユーザーのお気に入り一覧を表示する。
+     * ログインユーザーのお気に入り一覧を表示する（お気に入りした新しい順）。
      */
-    public function index()
+    public function index(Request $request): View
     {
-        //
+        $books = $request->user()
+            ->favoriteBooks()
+            ->orderByPivot('created_at', 'desc')
+            ->paginate(10);
+
+        return view('favorites.index', compact('books'));
     }
 
     /**
      * 書籍のお気に入りを付ける／外す。
+     * belongsToMany（User::favoriteBooks）の toggle() で切り替えるので、
+     * ログインユーザー本人の分だけが操作される。
+     * フラッシュメッセージは出さず、ボタン表示の変化で示して元の画面に戻る。
      */
-    public function toggle(Book $book)
+    public function toggle(Request $request, Book $book): RedirectResponse
     {
-        //
+        $request->user()->favoriteBooks()->toggle($book);
+
+        return back();
     }
 }
