@@ -2,7 +2,21 @@
 
 ## 概要
 
-（作成中）
+書籍を登録し、レビューを投稿・共有できる Web アプリケーションです。読んだ本の感想を残し、ほかの人の評価を参考に次に読む本を探せるようにすることを目的としています。
+
+### 実装した機能
+
+| 機能 | 内容 | ログイン |
+| --- | --- | --- |
+| 会員登録・ログイン・ログアウト | Laravel Fortify による認証。エラーメッセージは日本語で表示 | - |
+| 書籍一覧・詳細 | 新しい順に10件ずつ表示。詳細ではジャンルとレビューも表示 | 不要 |
+| 書籍の登録・編集・削除 | 編集と削除は登録した本人だけが可能 | 必要 |
+| レビューの投稿・編集・削除 | 5段階の評価とコメント。編集と削除は投稿した本人だけが可能 | 必要 |
+| お気に入り | 書籍のお気に入り登録・解除と、お気に入り一覧 | 必要 |
+| レビューへのいいね | いいねの追加・解除と件数の表示 | 必要 |
+| 評価ランキング | レビューの平均評価が高い順に上位10件を表示 | 不要 |
+| ジャンル管理 | ジャンルの登録・編集・削除と、ジャンル別の書籍一覧。書籍が紐付くジャンルは削除できない | 必要 |
+| 公開 API | 外部アプリ向けの書籍 CRUD（JSON） | 不要 |
 
 ## ER図
 
@@ -90,11 +104,117 @@ erDiagram
 
 ## 環境構築手順
 
-（作成中）
+### 必要なもの
+
+- Git
+- Docker Desktop（起動しておく）
+
+ポート 80・3306・5173・8080 を使います。ほかのアプリが使っている場合は、先に停止してください。
+
+### 1. リポジトリをクローンする
+
+```bash
+git clone https://github.com/tezuka0/bookshelf-app.git
+cd bookshelf-app
+```
+
+### 2. PHP のパッケージをインストールする
+
+```bash
+docker run --rm \
+    -u "$(id -u):$(id -g)" \
+    -v "$(pwd):/var/www/html" \
+    -w /var/www/html \
+    -e COMPOSER_CACHE_DIR=/tmp/composer_cache \
+    laravelsail/php82-composer:latest \
+    composer install
+```
+
+### 3. `.env` を作成する
+
+```bash
+cp .env.example .env
+```
+
+`.env` を開き、データベースの接続情報を次の内容に書き換えます。`DB_HOST` は `127.0.0.1` ではなく、コンテナ名の `mysql` です。
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=mysql
+DB_PORT=3306
+DB_DATABASE=laravel
+DB_USERNAME=sail
+DB_PASSWORD=password
+```
+
+### 4. コンテナを起動する
+
+```bash
+./vendor/bin/sail up -d
+```
+
+初回はイメージの作成に数分かかります。
+
+Apple シリコンの Mac で `no matching manifest for linux/arm64/v8` というエラーが出た場合は、`compose.yaml` の `mysql` に `platform: 'linux/amd64'` を追加してください。
+
+### 5. アプリケーションキーを生成する
+
+```bash
+./vendor/bin/sail artisan key:generate
+```
+
+### 6. テーブルを作成し、初期データを入れる
+
+```bash
+./vendor/bin/sail artisan migrate --seed
+```
+
+データベースに接続できないというエラー（`Connection refused` など）が出た場合は、MySQL の起動が終わっていません。30秒ほど待ってからもう一度実行してください。
+
+データを初期状態に戻したいときは、次のコマンドを使います。
+
+```bash
+./vendor/bin/sail artisan migrate:fresh --seed
+```
+
+### 7. フロントエンドを準備する
+
+```bash
+./vendor/bin/sail npm install
+./vendor/bin/sail npm run dev
+```
+
+`npm run dev` は、画面を表示する間は実行したままにしてください。
+
+### 8. 動作を確認する
+
+http://localhost を開くと、書籍一覧が表示されます。次の初期ユーザーでログインできます。
+
+| メールアドレス | パスワード |
+| --- | --- |
+| yamada@example.com | password |
+
+### テストの実行
+
+```bash
+./vendor/bin/sail artisan test
+./vendor/bin/sail artisan test --coverage
+```
+
+テストは専用のデータベース `testing` を使うため、開発用のデータは変わりません。
 
 ## 使用技術
 
-（作成中）
+| 分類 | 技術 |
+| --- | --- |
+| 言語 | PHP 8.5 |
+| フレームワーク | Laravel 10 |
+| 認証 | Laravel Fortify |
+| データベース | MySQL 8.4 |
+| フロントエンド | Blade、Tailwind CSS 3、Alpine.js 3、Vite 5 |
+| 開発環境 | Docker、Laravel Sail、phpMyAdmin |
+| テスト | PHPUnit 10 |
+| コード整形 | Laravel Pint |
 
 ## APIエンドポイント一覧
 
@@ -110,8 +230,14 @@ erDiagram
 
 ## 開発環境URL
 
-（作成中）
+| 画面 | URL |
+| --- | --- |
+| アプリケーション | http://localhost |
+| 会員登録 | http://localhost/register |
+| ログイン | http://localhost/login |
+| 公開 API | http://localhost/api/v1/books |
+| phpMyAdmin | http://localhost:8080 |
 
 ## 作成者
 
-（作成中）
+手塚 誉幸
