@@ -19,7 +19,9 @@ class BookController extends Controller
     {
         $books = Book::with('genres')
             ->withAvg('reviews', 'rating')
+            // 日時が同じ書籍があってもページ間で重複・抜けが出ないよう、id でも並べる
             ->latest()
+            ->orderByDesc('id')
             ->paginate(10);
 
         return view('books.index', compact('books'));

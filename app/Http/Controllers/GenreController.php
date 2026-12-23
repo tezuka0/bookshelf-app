@@ -48,7 +48,9 @@ class GenreController extends Controller
         // books と book_genre の両方に created_at があるので、テーブル名付きで並べる
         $books = $genre->books()
             ->with('genres')
+            // 日時が同じ書籍があってもページ間で重複・抜けが出ないよう、id でも並べる
             ->latest('books.created_at')
+            ->orderByDesc('books.id')
             ->paginate(10);
 
         return view('genres.show', compact('genre', 'books'));
