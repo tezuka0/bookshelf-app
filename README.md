@@ -52,7 +52,7 @@ erDiagram
     book_genre {
         bigint id PK
         bigint book_id FK
-        bigint genre_id FK "削除制限（restrict）"
+        bigint genre_id FK
         timestamp created_at
         timestamp updated_at
     }
@@ -86,7 +86,7 @@ erDiagram
 
 - 中間テーブル（book_genre・favorites・review_likes）は、2つの外部キーの組み合わせに UNIQUE 制約を付けて二重登録を防ぐ。
 - 書籍を削除すると、レビュー・お気に入り・ジャンルの紐付けも削除される（cascade）。レビューを削除すると、そのいいねも削除される。
-- 書籍が紐付いているジャンルは削除できない（restrict）。
+- 書籍が紐付いているジャンルは削除できない。外部キーは cascade とし、削除の拒否は GenreController@destroy で紐付く書籍数を調べて行う。
 
 ## 環境構築手順
 
