@@ -53,6 +53,18 @@ class BookTest extends TestCase
         $response->assertRedirect('/login');
     }
 
+    // ログインしていれば登録フォームを開け、選択肢のジャンルが出る
+    public function test_user_can_view_create_form(): void
+    {
+        $user = User::factory()->create();
+        Genre::factory()->create(['name' => 'テストジャンル']);
+
+        $response = $this->actingAs($user)->get('/books/create');
+
+        $response->assertOk();
+        $response->assertSee('テストジャンル');
+    }
+
     // 登録すると books と book_genre に保存され、詳細へ移動する
     public function test_user_can_store_book(): void
     {

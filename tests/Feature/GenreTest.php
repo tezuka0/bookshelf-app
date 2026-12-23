@@ -68,6 +68,14 @@ class GenreTest extends TestCase
     // 登録
     // ---------------------------------------------------------------
 
+    // 登録画面を開ける
+    public function test_user_can_view_create_form(): void
+    {
+        $response = $this->actingAs($this->user)->get('/genres/create');
+
+        $response->assertOk();
+    }
+
     // 登録すると保存され、一覧へ移動する
     public function test_user_can_store_genre(): void
     {
@@ -116,6 +124,17 @@ class GenreTest extends TestCase
     // ---------------------------------------------------------------
     // 更新
     // ---------------------------------------------------------------
+
+    // 編集画面を開け、今のジャンル名が入っている
+    public function test_user_can_view_edit_form(): void
+    {
+        $genre = Genre::factory()->create(['name' => 'テストジャンル']);
+
+        $response = $this->actingAs($this->user)->get("/genres/{$genre->id}/edit");
+
+        $response->assertOk();
+        $response->assertSee('テストジャンル');
+    }
 
     // 更新すると DB に反映され、一覧へ移動する
     public function test_user_can_update_genre(): void
