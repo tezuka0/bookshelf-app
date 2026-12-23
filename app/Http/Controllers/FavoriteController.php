@@ -16,7 +16,9 @@ class FavoriteController extends Controller
     {
         $books = $request->user()
             ->favoriteBooks()
+            // 日時が同じ書籍があってもページ間で重複・抜けが出ないよう、id でも並べる
             ->orderByPivot('created_at', 'desc')
+            ->orderByDesc('books.id')
             ->paginate(10);
 
         return view('favorites.index', compact('books'));
