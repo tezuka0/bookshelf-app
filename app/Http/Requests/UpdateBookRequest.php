@@ -33,7 +33,7 @@ class UpdateBookRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'image_url' => ['nullable', 'url', 'max:255'],
             'genres' => ['required', 'array'],
-            'genres.*' => ['exists:genres,id'],
+            'genres.*' => ['integer', 'exists:genres,id'],
         ];
     }
 
@@ -59,6 +59,7 @@ class UpdateBookRequest extends FormRequest
             'description.string' => '説明は文字列で入力してください。',
             'image_url.url' => '画像URLは有効なURL形式で入力してください。',
             'image_url.max' => '画像URLは255文字以内で入力してください。',
+            'genres.*.integer' => 'ジャンルIDは整数で指定してください。',
             'genres.*.exists' => '選択されたジャンルは存在しません。',
             'genres.required' => 'ジャンルを1つ以上選択してください。',
             'genres.array' => 'ジャンルを1つ以上選択してください。',

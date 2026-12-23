@@ -104,6 +104,8 @@ class BookTest extends TestCase
             '出版日が日付でない' => [['published_date' => 'not-a-date'], 'published_date', '出版日は有効な日付形式で入力してください。'],
             '画像URLの形式が違う' => [['image_url' => 'not-a-url'], 'image_url', '画像URLは有効なURL形式で入力してください。'],
             'ジャンル未選択' => [['genres' => []], 'genres', 'ジャンルを1つ以上選択してください。'],
+            'ジャンルが整数でない' => [['genres' => ['1abc']], 'genres.0', 'ジャンルIDは整数で指定してください。'],
+            'ジャンルが配列の入れ子' => [['genres' => [[1]]], 'genres.0', 'ジャンルIDは整数で指定してください。'],
         ];
     }
 
@@ -176,6 +178,23 @@ class BookTest extends TestCase
         $this->assertDatabaseMissing('book_genre', ['book_id' => $book->id, 'genre_id' => $genreA->id]);
         $response->assertRedirect("/books/{$book->id}");
         $response->assertSessionHas('success', '書籍情報を更新しました。');
+    }
+
+    // 更新でも、ジャンルが整数でなければエラーになり、データは変わらない
+    public function test_update_book_with_non_integer_genre_fails(): void
+    {
+        $user = User::factory()->create();
+        $genre = Genre::factory()->create();
+        $book = Book::factory()->for($user)->create(['title' => '元のタイトル']);
+
+        // '1abc' は MySQL の比較で 1 とみなされ exists だけでは通ってしまうので、実在する ID で作る
+        $response = $this->actingAs($user)
+            ->from("/books/{$book->id}/edit")
+            ->put("/books/{$book->id}", $this->validBookData(['genres' => ["{$genre->id}abc"]]));
+
+        $response->assertRedirect("/books/{$book->id}/edit");
+        $response->assertSessionHasErrors(['genres.0' => 'ジャンルIDは整数で指定してください。']);
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '元のタイトル']);
     }
 
     // ISBN を変えずに更新しても、重複エラーにならない
