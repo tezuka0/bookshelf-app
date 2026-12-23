@@ -1,6 +1,6 @@
 <?php
 
-use Illuminate\Http\Request;
+use App\Http\Controllers\Api\V1\BookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
+// 公開 API v1（ルート名は Web の books.* と重ならないよう api.v1. を付ける）
+Route::prefix('v1')->name('api.v1.')->group(function () {
+    Route::apiResource('books', BookController::class);
 });
