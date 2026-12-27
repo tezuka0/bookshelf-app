@@ -6,17 +6,17 @@
 
 ### 実装した機能
 
-| 機能 | 内容 | ログイン |
-| --- | --- | --- |
-| 会員登録・ログイン・ログアウト | Laravel Fortify による認証。エラーメッセージは日本語で表示 | - |
-| 書籍一覧・詳細 | 新しい順に10件ずつ表示。詳細ではジャンルとレビューも表示 | 不要 |
-| 書籍の登録・編集・削除 | 編集と削除は登録した本人だけが可能 | 必要 |
-| レビューの投稿・編集・削除 | 5段階の評価とコメント。編集と削除は投稿した本人だけが可能 | 必要 |
-| お気に入り | 書籍のお気に入り登録・解除と、お気に入り一覧 | 必要 |
-| レビューへのいいね | いいねの追加・解除と件数の表示 | 必要 |
-| 評価ランキング | レビューの平均評価が高い順に上位10件を表示 | 不要 |
-| ジャンル管理 | ジャンルの登録・編集・削除と、ジャンル別の書籍一覧。書籍が紐付くジャンルは削除できない | 必要 |
-| 公開 API | 外部アプリ向けの書籍 CRUD（JSON） | 不要 |
+| 機能                           | 内容                                                                                   | ログイン |
+| ------------------------------ | -------------------------------------------------------------------------------------- | -------- |
+| 会員登録・ログイン・ログアウト | Laravel Fortify による認証。エラーメッセージは日本語で表示                             | -        |
+| 書籍一覧・詳細                 | 新しい順に10件ずつ表示。詳細ではジャンルとレビューも表示                               | 不要     |
+| 書籍の登録・編集・削除         | 編集と削除は登録した本人だけが可能                                                     | 必要     |
+| レビューの投稿・編集・削除     | 5段階の評価とコメント。編集と削除は投稿した本人だけが可能                              | 必要     |
+| お気に入り                     | 書籍のお気に入り登録・解除と、お気に入り一覧                                           | 必要     |
+| レビューへのいいね             | いいねの追加・解除と件数の表示                                                         | 必要     |
+| 評価ランキング                 | レビューの平均評価が高い順に上位10件を表示                                             | 不要     |
+| ジャンル管理                   | ジャンルの登録・編集・削除と、ジャンル別の書籍一覧。書籍が紐付くジャンルは削除できない | 必要     |
+| 公開 API                       | 外部アプリ向けの書籍 CRUD（JSON）                                                      | 不要     |
 
 ## ER図
 
@@ -31,6 +31,9 @@ erDiagram
     books ||--o{ reviews : ""
     books ||--o{ favorites : ""
     reviews ||--o{ review_likes : ""
+    users ||--o{ reading_plans : "計画する"
+    books ||--o{ reading_plans : ""
+    users ||--o{ notifications : "受け取る"
 
     users {
         bigint id PK
@@ -48,8 +51,8 @@ erDiagram
         bigint user_id FK "登録者"
         varchar title
         varchar author
-        varchar isbn UK "13桁"
-        date published_date
+        varchar isbn UK "13桁・NULL可"
+        date published_date "NULL可"
         text description "NULL可"
         varchar image_url "NULL可"
         timestamp created_at
@@ -96,11 +99,36 @@ erDiagram
         timestamp created_at
         timestamp updated_at
     }
+
+
+    reading_plans {
+        bigint id PK
+        bigint user_id FK "計画者"
+        bigint book_id FK
+        date target_date "期日"
+        varchar status "in_progress / completed / expired"
+        timestamp completed_at "NULL可"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    notifications {
+        char id PK "UUID"
+        varchar type
+        varchar notifiable_type
+        bigint notifiable_id "通知先のユーザー"
+        text data "JSON"
+        timestamp read_at "NULL可"
+        timestamp created_at
+        timestamp updated_at
+    }
 ```
 
 - 中間テーブル（book_genre・favorites・review_likes）は、2つの外部キーの組み合わせに UNIQUE 制約を付けて二重登録を防ぐ。
 - 書籍を削除すると、レビュー・お気に入り・ジャンルの紐付けも削除される（cascade）。レビューを削除すると、そのいいねも削除される。
 - 書籍が紐付いているジャンルは削除できない。外部キーは cascade とし、削除の拒否は GenreController@destroy で紐付く書籍数を調べて行う。
+- ユーザーまたは書籍を削除すると、読書計画も削除される（cascade）。
+- notifications は Laravel 標準の通知テーブル。notifiable_type と notifiable_id で通知先を表すため、外部キー制約はない。
 
 ## 環境構築手順
 
@@ -147,6 +175,12 @@ DB_USERNAME=sail
 DB_PASSWORD=password
 ```
 
+ISBN 検索で使う Google Books API のキーも設定します。[Google Cloud Console](https://console.cloud.google.com/) で Books API を有効にし、API キーを作成してください。空のままでも、ISBN 検索以外の機能は動作します。
+
+```env
+GOOGLE_BOOKS_API_KEY=取得したAPIキー
+```
+
 ### 4. コンテナを起動する
 
 ```bash
@@ -190,9 +224,9 @@ Apple シリコンの Mac で `no matching manifest for linux/arm64/v8` とい�
 
 http://localhost を開くと、書籍一覧が表示されます。次の初期ユーザーでログインできます。
 
-| メールアドレス | パスワード |
-| --- | --- |
-| yamada@example.com | password |
+| メールアドレス     | パスワード |
+| ------------------ | ---------- |
+| yamada@example.com | password   |
 
 ### テストの実行
 
@@ -205,16 +239,16 @@ http://localhost を開くと、書籍一覧が表示されます。次の初期
 
 ## 使用技術
 
-| 分類 | 技術 |
-| --- | --- |
-| 言語 | PHP 8.5 |
-| フレームワーク | Laravel 10 |
-| 認証 | Laravel Fortify |
-| データベース | MySQL 8.4 |
+| 分類           | 技術                                       |
+| -------------- | ------------------------------------------ |
+| 言語           | PHP 8.5                                    |
+| フレームワーク | Laravel 10                                 |
+| 認証           | Laravel Fortify                            |
+| データベース   | MySQL 8.4                                  |
 | フロントエンド | Blade、Tailwind CSS 3、Alpine.js 3、Vite 5 |
-| 開発環境 | Docker、Laravel Sail、phpMyAdmin |
-| テスト | PHPUnit 10 |
-| コード整形 | Laravel Pint |
+| 開発環境       | Docker、Laravel Sail、phpMyAdmin           |
+| テスト         | PHPUnit 10                                 |
+| コード整形     | Laravel Pint                               |
 
 ## APIエンドポイント一覧
 
@@ -230,13 +264,13 @@ http://localhost を開くと、書籍一覧が表示されます。次の初期
 
 ## 開発環境URL
 
-| 画面 | URL |
-| --- | --- |
-| アプリケーション | http://localhost |
-| 会員登録 | http://localhost/register |
-| ログイン | http://localhost/login |
-| 公開 API | http://localhost/api/v1/books |
-| phpMyAdmin | http://localhost:8080 |
+| 画面             | URL                           |
+| ---------------- | ----------------------------- |
+| アプリケーション | http://localhost              |
+| 会員登録         | http://localhost/register     |
+| ログイン         | http://localhost/login        |
+| 公開 API         | http://localhost/api/v1/books |
+| phpMyAdmin       | http://localhost:8080         |
 
 ## 作成者
 
