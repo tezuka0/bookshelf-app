@@ -22,6 +22,11 @@ class Book extends Model
         'image_url',
     ];
 
+    // 日付型にキャストする属性
+    protected $casts = [
+        'published_date' => 'date',
+    ];
+
     // 登録者(books.user_id -> users.id)のリレーション
     public function user(): BelongsTo
     {
