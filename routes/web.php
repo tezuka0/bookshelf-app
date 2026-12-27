@@ -58,4 +58,10 @@ Route::middleware('auth')->group(function () {
 
     // ジャンル管理
     Route::resource('genres', GenreController::class);
+
+    // 仮のルート（各機能のマイルストーンで Controller に置き換える）
+    Route::get('/reports', fn () => '準備中です。')->name('reports.index');
+    Route::get('/reading-plans', fn () => '準備中です。')->name('reading-plans.index');
+    Route::get('/notifications', fn () => '準備中です。')->name('notifications.index');
+
 });
