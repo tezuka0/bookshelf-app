@@ -6,25 +6,48 @@ use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\Genre;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class BookController extends Controller
 {
     /**
-     * 書籍一覧（/ と /books の両方で表示）。
+     * 書籍一覧（/ と /books の両方で表示）。keyword・genre で絞り込み、sort で並び替える。
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $books = Book::with('genres')
             ->withAvg('reviews', 'rating')
-            // 日時が同じ書籍があってもページ間で重複・抜けが出ないよう、id でも並べる
-            ->latest()
-            ->orderByDesc('id')
-            ->paginate(10);
+            // keyword：タイトルか著者名の部分一致
+            ->when($request->input('keyword'), function (Builder $query, string $keyword) {
+                $query->where(function (Builder $query) use ($keyword) {
+                    $query->where('title', 'like', "%{$keyword}%")
+                        ->orWhere('author', 'like', "%{$keyword}%");
+                });
+            })
+            // genre：そのジャンルが付いた書籍だけ
+            ->when($request->input('genre'), function (Builder $query, string $genreId) {
+                $query->whereHas('genres', fn (Builder $query) => $query->where('genres.id', $genreId));
+            })
 
-        return view('books.index', compact('books'));
+            // sort：同じ値の書籍があってもページ間で重複・抜けが出ないよう、id でも並べる
+            ->tap(function (Builder $query) use ($request) {
+                match ($request->input('sort')) {
+                    'oldest' => $query->oldest()->orderBy('id'),
+                    'title' => $query->orderBy('title')->orderBy('id'),
+                    'rating' => $query->orderByDesc('reviews_avg_rating')->orderByDesc('id'),
+                    default => $query->latest()->orderByDesc('id'),
+                };
+            })
+            ->paginate(10)
+            ->withQueryString();
+
+        $genres = Genre::orderBy('id')->get();
+
+        return view('books.index', compact('books', 'genres'));
     }
 
     /**
