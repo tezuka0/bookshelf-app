@@ -242,6 +242,8 @@ class BookApiTest extends TestCase
             'user_idなし' => [['user_id' => null], 'user_id', '登録者IDは必須です。'],
             '存在しないuser_id' => [['user_id' => 99999], 'user_id', '指定された登録者は存在しません。'],
             'ジャンルが整数でない' => [['genres' => ['1abc']], 'genres.0', 'ジャンルIDは整数で指定してください。'],
+            'ISBNが空' => [['isbn' => ''], 'isbn', 'ISBNは必須です。'],
+            '出版日が空' => [['published_date' => ''], 'published_date', '出版日は必須です。'],
         ];
     }
 
@@ -254,5 +256,21 @@ class BookApiTest extends TestCase
         $response->assertUnprocessable();
         $response->assertJsonValidationErrors([$field => $message]);
         $this->assertDatabaseCount('books', 0);
+    }
+
+    // 更新でも ISBN と出版日は必須（Web 版と違い、任意入力にしない）
+    public function test_update_requires_isbn_and_published_date(): void
+    {
+        $book = Book::factory()->create();
+
+        $response = $this->putJson("/api/v1/books/{$book->id}", $this->validBookData([
+            'isbn' => '',
+            'published_date' => '',
+        ]));
+
+        $response->assertUnprocessable()->assertJsonValidationErrors([
+            'isbn' => 'ISBNは必須です。',
+            'published_date' => '出版日は必須です。',
+        ]);
     }
 }
