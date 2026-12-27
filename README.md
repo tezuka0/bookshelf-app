@@ -16,7 +16,7 @@
 | レビューへのいいね             | いいねの追加・解除と件数の表示                                                         | 必要     |
 | 評価ランキング                 | レビューの平均評価が高い順に上位10件を表示                                             | 不要     |
 | ジャンル管理                   | ジャンルの登録・編集・削除と、ジャンル別の書籍一覧。書籍が紐付くジャンルは削除できない | 必要     |
-| 公開 API                       | 外部アプリ向けの書籍 CRUD（JSON）                                                      | 不要     |
+| 公開 API                       | 外部アプリ向けの書籍 CRUD（JSON）。登録・更新・削除は Sanctum のトークン認証           | トークン |
 
 ## ER図
 
@@ -243,7 +243,7 @@ http://localhost を開くと、書籍一覧が表示されます。次の初期
 | -------------- | ------------------------------------------ |
 | 言語           | PHP 8.5                                    |
 | フレームワーク | Laravel 10                                 |
-| 認証           | Laravel Fortify                            |
+| 認証           | Laravel Fortify、Laravel Sanctum（API）    |
 | データベース   | MySQL 8.4                                  |
 | フロントエンド | Blade、Tailwind CSS 3、Alpine.js 3、Vite 5 |
 | 開発環境       | Docker、Laravel Sail、phpMyAdmin           |
@@ -252,15 +252,36 @@ http://localhost を開くと、書籍一覧が表示されます。次の初期
 
 ## APIエンドポイント一覧
 
-| メソッド | URI                  | 説明                                                                   | 成功時 |
-| -------- | -------------------- | ---------------------------------------------------------------------- | ------ |
-| GET      | /api/v1/books        | 書籍一覧（`keyword`・`genre_id`・`page`・`per_page` で検索・絞り込み） | 200    |
-| GET      | /api/v1/books/{book} | 書籍詳細（ジャンル・レビューつき）                                     | 200    |
-| POST     | /api/v1/books        | 書籍登録                                                               | 201    |
-| PUT      | /api/v1/books/{book} | 書籍更新                                                               | 200    |
-| DELETE   | /api/v1/books/{book} | 書籍削除                                                               | 204    |
+| メソッド | URI                  | 説明                                                                   | 認証 | 成功時 |
+| -------- | -------------------- | ---------------------------------------------------------------------- | ---- | ------ |
+| GET      | /api/v1/books        | 書籍一覧（`keyword`・`genre_id`・`page`・`per_page` で検索・絞り込み） | 不要 | 200    |
+| GET      | /api/v1/books/{book} | 書籍詳細（ジャンル・レビューつき）                                     | 不要 | 200    |
+| POST     | /api/v1/books        | 書籍登録（トークンのユーザーが登録者になる）                           | 必要 | 201    |
+| PUT      | /api/v1/books/{book} | 書籍更新（登録者本人のみ）                                             | 必要 | 200    |
+| DELETE   | /api/v1/books/{book} | 書籍削除（登録者本人のみ）                                             | 必要 | 204    |
 
-認証は不要です。存在しない ID は 404、バリデーションエラーは 422 を JSON で返します。
+エラーは JSON で返します。
+
+| ステータス | 返る場合                           |
+| ---------- | ---------------------------------- |
+| 401        | トークンがない、または正しくない   |
+| 403        | 他人の書籍を更新・削除しようとした |
+| 404        | 書籍が存在しない                   |
+| 422        | 入力内容に誤りがある               |
+
+### 認証のしかた
+
+認証には Laravel Sanctum の API トークンを使います。次のコマンドで、初期ユーザーのトークンを発行できます。
+
+```bash
+./vendor/bin/sail artisan tinker --execute='echo App\Models\User::where("email", "yamada@example.com")->first()->createToken("api")->plainTextToken;'
+```
+
+表示されたトークンを、`Authorization` ヘッダーに付けて送ります。
+
+```bash
+curl -X DELETE -H "Authorization: Bearer 発行したトークン" http://localhost/api/v1/books/1
+```
 
 ## 開発環境URL
 

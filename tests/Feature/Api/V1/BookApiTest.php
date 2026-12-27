@@ -7,6 +7,7 @@ use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -30,13 +31,11 @@ class BookApiTest extends TestCase
 
     /**
      * API に送る正しい入力（各テストで一部を上書きして使う）
-     * 登録者とジャンルは DB に必要なので、指定がなければここで作る
-     * 値に null を指定した項目は、送信データから取り除く（「項目なし」を表す）
+     * ジャンルは DB に必要なので、指定がなければここで作る
      */
     private function validBookData(array $overrides = []): array
     {
-        $data = array_merge([
-            'user_id' => User::factory()->create()->id,
+        return array_merge([
             'title' => 'API書籍',
             'author' => 'API著者',
             'isbn' => '9784000000001',
@@ -45,8 +44,6 @@ class BookApiTest extends TestCase
             'image_url' => 'https://example.com/cover.png',
             'genres' => [Genre::factory()->create()->id],
         ], $overrides);
-
-        return array_filter($data, fn ($value) => $value !== null);
     }
 
     // ---------------------------------------------------------------
@@ -154,9 +151,9 @@ class BookApiTest extends TestCase
     {
         $user = User::factory()->create();
         $genre = Genre::factory()->create();
+        Sanctum::actingAs($user);
 
         $response = $this->postJson('/api/v1/books', $this->validBookData([
-            'user_id' => $user->id,
             'genres' => [$genre->id],
         ]));
 
@@ -178,9 +175,9 @@ class BookApiTest extends TestCase
         $oldGenre = Genre::factory()->create();
         $newGenre = Genre::factory()->create();
         $book = Book::factory()->hasAttached($oldGenre)->create();
+        Sanctum::actingAs($book->user);
 
         $response = $this->putJson("/api/v1/books/{$book->id}", $this->validBookData([
-            'user_id' => $book->user_id,
             'title' => '更新後のタイトル',
             'genres' => [$newGenre->id],
         ]));
@@ -196,11 +193,126 @@ class BookApiTest extends TestCase
     public function test_destroy_deletes_book(): void
     {
         $book = Book::factory()->create();
+        Sanctum::actingAs($book->user);
 
         $response = $this->deleteJson("/api/v1/books/{$book->id}");
 
         $response->assertNoContent();
         $this->assertDatabaseMissing('books', ['id' => $book->id]);
+    }
+
+    // ---------------------------------------------------------------
+    // 認証（Sanctum のトークン）
+    // ---------------------------------------------------------------
+
+    public static function writeRequests(): array
+    {
+        return [
+            'POST' => ['postJson'],
+            'PUT' => ['putJson'],
+            'DELETE' => ['deleteJson'],
+        ];
+    }
+
+    // トークンなしの登録・更新・削除は 401 で、DB は変わらない
+    #[DataProvider('writeRequests')]
+    public function test_write_requests_without_token_return_401(string $method): void
+    {
+        $book = Book::factory()->create(['title' => '元のタイトル']);
+        $url = $method === 'postJson' ? '/api/v1/books' : "/api/v1/books/{$book->id}";
+
+        $response = $this->{$method}($url, $this->validBookData());
+
+        $response->assertUnauthorized();
+        $response->assertExactJson(['message' => 'Unauthenticated.']);
+        $this->assertDatabaseCount('books', 1);
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '元のタイトル']);
+    }
+
+    // 間違ったトークンでは 401 になる
+    public function test_store_with_invalid_token_returns_401(): void
+    {
+        $response = $this->withToken('invalid-token')
+            ->postJson('/api/v1/books', $this->validBookData());
+
+        $response->assertUnauthorized();
+        $this->assertDatabaseCount('books', 0);
+    }
+
+    // 発行したトークンを Bearer で送ると、そのユーザーで登録できる
+    public function test_store_with_issued_token_creates_book(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('test')->plainTextToken;
+
+        $response = $this->withToken($token)
+            ->postJson('/api/v1/books', $this->validBookData());
+
+        $response->assertCreated();
+        $this->assertDatabaseHas('books', [
+            'id' => $response->json('data.id'),
+            'user_id' => $user->id,
+        ]);
+    }
+
+    // ---------------------------------------------------------------
+    // 認可（登録者本人だけが更新・削除できる）
+    // ---------------------------------------------------------------
+
+    // 他人の書籍の更新は 403 で、DB は変わらない
+    public function test_user_cannot_update_others_book(): void
+    {
+        $book = Book::factory()->create(['title' => '元のタイトル']);
+        Sanctum::actingAs(User::factory()->create());
+
+        // 認可より先に入力チェックが動くので、正しい入力を送る
+        $response = $this->putJson("/api/v1/books/{$book->id}", $this->validBookData());
+
+        $response->assertForbidden();
+        $response->assertExactJson(['error' => 'この操作を実行する権限がありません。']);
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '元のタイトル']);
+    }
+
+    // 他人の書籍の削除は 403 で、DB に残る
+    public function test_user_cannot_delete_others_book(): void
+    {
+        $book = Book::factory()->create();
+        Sanctum::actingAs(User::factory()->create());
+
+        $response = $this->deleteJson("/api/v1/books/{$book->id}");
+
+        $response->assertForbidden();
+        $response->assertExactJson(['error' => 'この操作を実行する権限がありません。']);
+        $this->assertDatabaseHas('books', ['id' => $book->id]);
+    }
+
+    // 登録で他人の user_id を送っても無視され、トークンのユーザーが登録者になる
+    public function test_store_ignores_user_id_in_request(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $response = $this->postJson('/api/v1/books', $this->validBookData(['user_id' => $other->id]));
+
+        $response->assertCreated();
+        $this->assertDatabaseHas('books', [
+            'id' => $response->json('data.id'),
+            'user_id' => $user->id,
+        ]);
+    }
+
+    // 更新で他人の user_id を送っても、登録者は変わらない
+    public function test_update_does_not_change_registrant(): void
+    {
+        $book = Book::factory()->create();
+        $other = User::factory()->create();
+        Sanctum::actingAs($book->user);
+
+        $response = $this->putJson("/api/v1/books/{$book->id}", $this->validBookData(['user_id' => $other->id]));
+
+        $response->assertOk();
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'user_id' => $book->user_id]);
     }
 
     // ---------------------------------------------------------------
@@ -220,6 +332,8 @@ class BookApiTest extends TestCase
     #[DataProvider('notFoundRequests')]
     public function test_nonexistent_book_returns_404(string $method): void
     {
+        Sanctum::actingAs(User::factory()->create());
+
         // PUT は正しい入力を送り、422 ではなく 404 になることを確かめる
         $data = $method === 'putJson' ? $this->validBookData() : [];
 
@@ -239,8 +353,6 @@ class BookApiTest extends TestCase
             'タイトルが空' => [['title' => ''], 'title', 'タイトルは必須です。'],
             'ISBNが12桁' => [['isbn' => '978400000000'], 'isbn', 'ISBNは13桁で入力してください。'],
             'ジャンル未選択' => [['genres' => []], 'genres', 'ジャンルを1つ以上選択してください。'],
-            'user_idなし' => [['user_id' => null], 'user_id', '登録者IDは必須です。'],
-            '存在しないuser_id' => [['user_id' => 99999], 'user_id', '指定された登録者は存在しません。'],
             'ジャンルが整数でない' => [['genres' => ['1abc']], 'genres.0', 'ジャンルIDは整数で指定してください。'],
             'ISBNが空' => [['isbn' => ''], 'isbn', 'ISBNは必須です。'],
             '出版日が空' => [['published_date' => ''], 'published_date', '出版日は必須です。'],
@@ -251,6 +363,8 @@ class BookApiTest extends TestCase
     #[DataProvider('invalidBookData')]
     public function test_store_validation_error(array $overrides, string $field, string $message): void
     {
+        Sanctum::actingAs(User::factory()->create());
+
         $response = $this->postJson('/api/v1/books', $this->validBookData($overrides));
 
         $response->assertUnprocessable();
@@ -262,6 +376,7 @@ class BookApiTest extends TestCase
     public function test_update_requires_isbn_and_published_date(): void
     {
         $book = Book::factory()->create();
+        Sanctum::actingAs($book->user);
 
         $response = $this->putJson("/api/v1/books/{$book->id}", $this->validBookData([
             'isbn' => '',
