@@ -7,6 +7,7 @@ use App\Models\Genre;
 use App\Models\Review;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -30,13 +31,11 @@ class BookApiTest extends TestCase
 
     /**
      * API に送る正しい入力（各テストで一部を上書きして使う）
-     * 登録者とジャンルは DB に必要なので、指定がなければここで作る
-     * 値に null を指定した項目は、送信データから取り除く（「項目なし」を表す）
+     * ジャンルは DB に必要なので、指定がなければここで作る
      */
     private function validBookData(array $overrides = []): array
     {
-        $data = array_merge([
-            'user_id' => User::factory()->create()->id,
+        return array_merge([
             'title' => 'API書籍',
             'author' => 'API著者',
             'isbn' => '9784000000001',
@@ -45,8 +44,6 @@ class BookApiTest extends TestCase
             'image_url' => 'https://example.com/cover.png',
             'genres' => [Genre::factory()->create()->id],
         ], $overrides);
-
-        return array_filter($data, fn ($value) => $value !== null);
     }
 
     // ---------------------------------------------------------------
@@ -154,9 +151,9 @@ class BookApiTest extends TestCase
     {
         $user = User::factory()->create();
         $genre = Genre::factory()->create();
+        Sanctum::actingAs($user);
 
         $response = $this->postJson('/api/v1/books', $this->validBookData([
-            'user_id' => $user->id,
             'genres' => [$genre->id],
         ]));
 
@@ -178,9 +175,9 @@ class BookApiTest extends TestCase
         $oldGenre = Genre::factory()->create();
         $newGenre = Genre::factory()->create();
         $book = Book::factory()->hasAttached($oldGenre)->create();
+        Sanctum::actingAs($book->user);
 
         $response = $this->putJson("/api/v1/books/{$book->id}", $this->validBookData([
-            'user_id' => $book->user_id,
             'title' => '更新後のタイトル',
             'genres' => [$newGenre->id],
         ]));
@@ -196,6 +193,7 @@ class BookApiTest extends TestCase
     public function test_destroy_deletes_book(): void
     {
         $book = Book::factory()->create();
+        Sanctum::actingAs($book->user);
 
         $response = $this->deleteJson("/api/v1/books/{$book->id}");
 
@@ -220,6 +218,8 @@ class BookApiTest extends TestCase
     #[DataProvider('notFoundRequests')]
     public function test_nonexistent_book_returns_404(string $method): void
     {
+        Sanctum::actingAs(User::factory()->create());
+
         // PUT は正しい入力を送り、422 ではなく 404 になることを確かめる
         $data = $method === 'putJson' ? $this->validBookData() : [];
 
@@ -239,8 +239,6 @@ class BookApiTest extends TestCase
             'タイトルが空' => [['title' => ''], 'title', 'タイトルは必須です。'],
             'ISBNが12桁' => [['isbn' => '978400000000'], 'isbn', 'ISBNは13桁で入力してください。'],
             'ジャンル未選択' => [['genres' => []], 'genres', 'ジャンルを1つ以上選択してください。'],
-            'user_idなし' => [['user_id' => null], 'user_id', '登録者IDは必須です。'],
-            '存在しないuser_id' => [['user_id' => 99999], 'user_id', '指定された登録者は存在しません。'],
             'ジャンルが整数でない' => [['genres' => ['1abc']], 'genres.0', 'ジャンルIDは整数で指定してください。'],
             'ISBNが空' => [['isbn' => ''], 'isbn', 'ISBNは必須です。'],
             '出版日が空' => [['published_date' => ''], 'published_date', '出版日は必須です。'],
@@ -251,6 +249,8 @@ class BookApiTest extends TestCase
     #[DataProvider('invalidBookData')]
     public function test_store_validation_error(array $overrides, string $field, string $message): void
     {
+        Sanctum::actingAs(User::factory()->create());
+
         $response = $this->postJson('/api/v1/books', $this->validBookData($overrides));
 
         $response->assertUnprocessable();
@@ -262,6 +262,7 @@ class BookApiTest extends TestCase
     public function test_update_requires_isbn_and_published_date(): void
     {
         $book = Book::factory()->create();
+        Sanctum::actingAs($book->user);
 
         $response = $this->putJson("/api/v1/books/{$book->id}", $this->validBookData([
             'isbn' => '',

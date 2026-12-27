@@ -58,8 +58,9 @@ class BookController extends Controller
     {
         $validated = $request->validated();
 
-        $book = DB::transaction(function () use ($validated) {
-            $book = Book::create(Arr::except($validated, 'genres'));
+        $book = DB::transaction(function () use ($request, $validated) {
+            // 登録者は、トークンのユーザーにする
+            $book = $request->user()->books()->create(Arr::except($validated, 'genres'));
             $book->genres()->sync($validated['genres']);
 
             return $book;
@@ -85,6 +86,8 @@ class BookController extends Controller
      */
     public function update(UpdateBookRequest $request, Book $book): BookResource
     {
+        $this->authorize('update', $book);
+
         $validated = $request->validated();
 
         DB::transaction(function () use ($book, $validated) {
@@ -100,6 +103,8 @@ class BookController extends Controller
      */
     public function destroy(Book $book): Response
     {
+        $this->authorize('delete', $book);
+
         $book->delete();
 
         return response()->noContent();

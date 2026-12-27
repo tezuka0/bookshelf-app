@@ -16,5 +16,9 @@ use Illuminate\Support\Facades\Route;
 
 // 公開 API v1（ルート名は Web の books.* と重ならないよう api.v1. を付ける）
 Route::prefix('v1')->name('api.v1.')->group(function () {
-    Route::apiResource('books', BookController::class);
+    // 読み取り系：認証なし
+    Route::apiResource('books', BookController::class)->only(['index', 'show']);
+
+    // 書き込み系：Sanctum のトークン認証が必要
+    Route::apiResource('books', BookController::class)->only(['store', 'update', 'destroy'])->middleware('auth:sanctum');
 });

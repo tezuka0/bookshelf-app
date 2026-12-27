@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,12 +32,16 @@ class Handler extends ExceptionHandler
     }
 
     /**
-     * 公開APIで書籍が見つからない場合は、JSON形式で404エラーを返す。
+     * 公開APIでは、書籍が見つからない場合は404、権限がない場合は403をJSON形式で返す。
      */
     public function render($request, Throwable $e): Response
     {
         if ($e instanceof ModelNotFoundException && $request->is('api/*')) {
             return response()->json(['error' => '書籍が見つかりませんでした。'], 404);
+        }
+
+        if ($e instanceof AuthorizationException && $request->is('api/*')) {
+            return response()->json(['error' => 'この操作を実行する権限がありません。'], 403);
         }
 
         return parent::render($request, $e);
