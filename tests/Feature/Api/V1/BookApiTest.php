@@ -202,6 +202,120 @@ class BookApiTest extends TestCase
     }
 
     // ---------------------------------------------------------------
+    // 認証（Sanctum のトークン）
+    // ---------------------------------------------------------------
+
+    public static function writeRequests(): array
+    {
+        return [
+            'POST' => ['postJson'],
+            'PUT' => ['putJson'],
+            'DELETE' => ['deleteJson'],
+        ];
+    }
+
+    // トークンなしの登録・更新・削除は 401 で、DB は変わらない
+    #[DataProvider('writeRequests')]
+    public function test_write_requests_without_token_return_401(string $method): void
+    {
+        $book = Book::factory()->create(['title' => '元のタイトル']);
+        $url = $method === 'postJson' ? '/api/v1/books' : "/api/v1/books/{$book->id}";
+
+        $response = $this->{$method}($url, $this->validBookData());
+
+        $response->assertUnauthorized();
+        $response->assertExactJson(['message' => 'Unauthenticated.']);
+        $this->assertDatabaseCount('books', 1);
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '元のタイトル']);
+    }
+
+    // 間違ったトークンでは 401 になる
+    public function test_store_with_invalid_token_returns_401(): void
+    {
+        $response = $this->withToken('invalid-token')
+            ->postJson('/api/v1/books', $this->validBookData());
+
+        $response->assertUnauthorized();
+        $this->assertDatabaseCount('books', 0);
+    }
+
+    // 発行したトークンを Bearer で送ると、そのユーザーで登録できる
+    public function test_store_with_issued_token_creates_book(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('test')->plainTextToken;
+
+        $response = $this->withToken($token)
+            ->postJson('/api/v1/books', $this->validBookData());
+
+        $response->assertCreated();
+        $this->assertDatabaseHas('books', [
+            'id' => $response->json('data.id'),
+            'user_id' => $user->id,
+        ]);
+    }
+
+    // ---------------------------------------------------------------
+    // 認可（登録者本人だけが更新・削除できる）
+    // ---------------------------------------------------------------
+
+    // 他人の書籍の更新は 403 で、DB は変わらない
+    public function test_user_cannot_update_others_book(): void
+    {
+        $book = Book::factory()->create(['title' => '元のタイトル']);
+        Sanctum::actingAs(User::factory()->create());
+
+        // 認可より先に入力チェックが動くので、正しい入力を送る
+        $response = $this->putJson("/api/v1/books/{$book->id}", $this->validBookData());
+
+        $response->assertForbidden();
+        $response->assertExactJson(['error' => 'この操作を実行する権限がありません。']);
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'title' => '元のタイトル']);
+    }
+
+    // 他人の書籍の削除は 403 で、DB に残る
+    public function test_user_cannot_delete_others_book(): void
+    {
+        $book = Book::factory()->create();
+        Sanctum::actingAs(User::factory()->create());
+
+        $response = $this->deleteJson("/api/v1/books/{$book->id}");
+
+        $response->assertForbidden();
+        $response->assertExactJson(['error' => 'この操作を実行する権限がありません。']);
+        $this->assertDatabaseHas('books', ['id' => $book->id]);
+    }
+
+    // 登録で他人の user_id を送っても無視され、トークンのユーザーが登録者になる
+    public function test_store_ignores_user_id_in_request(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $response = $this->postJson('/api/v1/books', $this->validBookData(['user_id' => $other->id]));
+
+        $response->assertCreated();
+        $this->assertDatabaseHas('books', [
+            'id' => $response->json('data.id'),
+            'user_id' => $user->id,
+        ]);
+    }
+
+    // 更新で他人の user_id を送っても、登録者は変わらない
+    public function test_update_does_not_change_registrant(): void
+    {
+        $book = Book::factory()->create();
+        $other = User::factory()->create();
+        Sanctum::actingAs($book->user);
+
+        $response = $this->putJson("/api/v1/books/{$book->id}", $this->validBookData(['user_id' => $other->id]));
+
+        $response->assertOk();
+        $this->assertDatabaseHas('books', ['id' => $book->id, 'user_id' => $book->user_id]);
+    }
+
+    // ---------------------------------------------------------------
     // 存在しない ID
     // ---------------------------------------------------------------
 
