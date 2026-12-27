@@ -91,6 +91,28 @@ class BookTest extends TestCase
         $response->assertSessionHas('success', '書籍を登録しました。');
     }
 
+    // ISBN と出版日は空でも登録でき、NULL で保存される
+    public function test_user_can_store_book_without_isbn_and_published_date(): void
+    {
+        $user = User::factory()->create();
+        Book::factory()->create(['isbn' => null]);
+
+        $response = $this->actingAs($user)
+            ->post('/books', $this->validBookData(['isbn' => '', 'published_date' => '']));
+
+        $response->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('books', [
+            'title' => 'テスト書籍',
+            'isbn' => null,
+            'published_date' => null,
+        ]);
+
+        // 詳細と編集画面も開ける
+        $book = Book::where('title', 'テスト書籍')->first();
+        $this->get("/books/{$book->id}")->assertOk()->assertSee('未登録');
+        $this->get("/books/{$book->id}/edit")->assertOk();
+    }
+
     public static function invalidBookData(): array
     {
         return [
@@ -98,9 +120,7 @@ class BookTest extends TestCase
             'タイトルが256文字' => [['title' => str_repeat('あ', 256)], 'title', 'タイトルは255文字以内で入力してください。'],
             '著者名が空' => [['author' => ''], 'author', '著者名は必須です。'],
             '著者名が256文字' => [['author' => str_repeat('あ', 256)], 'author', '著者名は255文字以内で入力してください。'],
-            'ISBNが空' => [['isbn' => ''], 'isbn', 'ISBNは必須です。'],
             'ISBNが12桁' => [['isbn' => '978400000000'], 'isbn', 'ISBNは13桁で入力してください。'],
-            '出版日が空' => [['published_date' => ''], 'published_date', '出版日は必須です。'],
             '出版日が日付でない' => [['published_date' => 'not-a-date'], 'published_date', '出版日は有効な日付形式で入力してください。'],
             '画像URLの形式が違う' => [['image_url' => 'not-a-url'], 'image_url', '画像URLは有効なURL形式で入力してください。'],
             'ジャンル未選択' => [['genres' => []], 'genres', 'ジャンルを1つ以上選択してください。'],
