@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\ReadingPlanStatus;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,5 +37,29 @@ class ReadingPlan extends Model
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);
+    }
+
+    /**
+     * 進行中の計画に絞り込む。
+     */
+    public function scopeInProgress(Builder $query): void
+    {
+        $query->where('status', ReadingPlanStatus::InProgress);
+    }
+
+    /**
+     * 期日を過ぎた、進行中の計画に絞り込む（期日の当日は含めない）。
+     */
+    public function scopeOverdue(Builder $query): void
+    {
+        $query->inProgress()->where('target_date', '<', today());
+    }
+
+    /**
+     * 期日が指定した日の計画に絞り込む。
+     */
+    public function scopeDueOn(Builder $query, CarbonInterface $date): void
+    {
+        $query->where('target_date', $date->copy()->startOfDay());
     }
 }
