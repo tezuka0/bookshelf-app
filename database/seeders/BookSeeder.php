@@ -14,8 +14,8 @@ class BookSeeder extends Seeder
      */
     public function run(): void
     {
-        // 登録者は最初のユーザー（山田太郎）
-        $user = User::firstOrFail();
+        // 登録者は、書籍ごとにランダムに選ぶ
+        $users = User::all();
 
         $books = [
             [
@@ -112,7 +112,7 @@ class BookSeeder extends Seeder
             $book = Book::firstOrCreate(
                 ['isbn' => $data['isbn']],
                 [
-                    'user_id' => $user->id,
+                    'user_id' => $users->random()->id,
                     'title' => $data['title'],
                     'author' => $data['author'],
                     'published_date' => $data['published_date'],

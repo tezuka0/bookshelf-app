@@ -17,7 +17,6 @@ class FavoriteSeeder extends Seeder
         $books = Book::pluck('id', 'isbn');
 
         // ユーザーの email => お気に入りにする書籍の ISBN（各3〜5冊）
-        // ReviewSeeder で高評価をつけた本を中心に選んでいる
         $favorites = [
             'yamada@example.com' => [
                 '9784873115658', // リーダブルコード
