@@ -3,6 +3,7 @@
 use App\Http\Controllers\BookController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\GenreController;
+use App\Http\Controllers\IsbnSearchController;
 use App\Http\Controllers\RankingController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewLikeController;
@@ -42,6 +43,9 @@ Route::get('/ranking', [RankingController::class, 'index'])->name('ranking.index
 Route::middleware('auth')->group(function () {
     // 書籍の登録・編集・削除
     Route::resource('books', BookController::class)->except(['index', 'show']);
+
+    // ISBN 検索（書籍の登録・編集フォームの自動入力）
+    Route::get('/books/isbn/{isbn}', [IsbnSearchController::class, 'show'])->name('books.isbn');
 
     // レビューの投稿（書籍にひも付く）
     Route::post('/books/{book}/reviews', [ReviewController::class, 'store'])->name('reviews.store');
