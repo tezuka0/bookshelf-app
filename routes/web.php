@@ -5,6 +5,7 @@ use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\GenreController;
 use App\Http\Controllers\IsbnSearchController;
 use App\Http\Controllers\RankingController;
+use App\Http\Controllers\ReadingPlanController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ReviewLikeController;
@@ -67,8 +68,11 @@ Route::middleware('auth')->group(function () {
     // マイ読書レポート
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
 
+    // 読書計画
+    Route::resource('reading-plans', ReadingPlanController::class)->except('show');
+    Route::post('/reading-plans/{reading_plan}/complete', [ReadingPlanController::class, 'complete'])->name('reading-plans.complete');
+
     // 仮のルート（各機能のマイルストーンで Controller に置き換える）
-    Route::get('/reading-plans', fn () => '準備中です。')->name('reading-plans.index');
     Route::get('/notifications', fn () => '準備中です。')->name('notifications.index');
 
 });
