@@ -12,7 +12,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // 読書計画の期限切れへの変更と、リマインダー通知の送信
+        $schedule->command('reading-plans:run-daily')->dailyAt('20:00');
     }
 
     /**
