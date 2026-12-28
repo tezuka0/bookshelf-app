@@ -286,6 +286,8 @@ http://localhost を開くと、書籍一覧が表示されます。次の初期
 curl -X DELETE -H "Authorization: Bearer 発行したトークン" http://localhost/api/v1/books/1
 ```
 
+初期データの登録者はランダムに決まるため、トークンのユーザーが登録していない書籍では 403 が返ります。
+
 ## 開発環境URL
 
 | 画面             | URL                           |
