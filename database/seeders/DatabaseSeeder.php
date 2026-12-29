@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             ReviewSeeder::class,     // reviews（users・books が必要）
             FavoriteSeeder::class,   // favorites（users・books が必要）
             ReviewLikeSeeder::class, // review_likes（users・reviews が必要）
+            ReadingPlanSeeder::class, // reading_plans（users・books が必要）
         ]);
     }
 }
