@@ -54,6 +54,37 @@ class ReadingPlanTest extends TestCase
         $this->assertNull($plan->completed_at);
     }
 
+    // inProgress：進行中の計画だけに絞り込む
+    public function test_scope_in_progress(): void
+    {
+        $plan = ReadingPlan::factory()->create(['status' => ReadingPlanStatus::InProgress]);
+        ReadingPlan::factory()->create(['status' => ReadingPlanStatus::Completed]);
+        ReadingPlan::factory()->create(['status' => ReadingPlanStatus::Expired]);
+
+        $this->assertSame([$plan->id], ReadingPlan::inProgress()->pluck('id')->all());
+    }
+
+    // overdue：期日を過ぎた、進行中の計画だけに絞り込む（当日は含めない）
+    public function test_scope_overdue(): void
+    {
+        $this->travelTo(Carbon::parse('2026-01-10 20:00:00'));
+        $plan = ReadingPlan::factory()->create(['target_date' => '2026-01-09']);
+        ReadingPlan::factory()->create(['target_date' => '2026-01-10']);
+        ReadingPlan::factory()->create(['target_date' => '2026-01-09', 'status' => ReadingPlanStatus::Completed]);
+
+        $this->assertSame([$plan->id], ReadingPlan::overdue()->pluck('id')->all());
+    }
+
+    // dueOn：期日が指定した日の計画だけに絞り込む（時刻が付いた日時を渡しても、日付で比べる）
+    public function test_scope_due_on(): void
+    {
+        ReadingPlan::factory()->create(['target_date' => '2026-01-09']);
+        $plan = ReadingPlan::factory()->create(['target_date' => '2026-01-10']);
+        ReadingPlan::factory()->create(['target_date' => '2026-01-11']);
+
+        $this->assertSame([$plan->id], ReadingPlan::dueOn(Carbon::parse('2026-01-10 20:00:00'))->pluck('id')->all());
+    }
+
     // 画面に出す状態の名前
     public function test_status_labels(): void
     {

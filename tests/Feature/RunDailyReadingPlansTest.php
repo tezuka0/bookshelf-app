@@ -138,6 +138,72 @@ class RunDailyReadingPlansTest extends TestCase
     }
 
     // ---------------------------------------------------------------
+    // バッチ（複数の計画が混ざった状態）
+    // ---------------------------------------------------------------
+
+    // 状態・期日・ユーザーが混ざっていても、1回の実行でそれぞれ正しく処理される
+    public function test_batch_handles_mixed_plans_in_one_run(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $create = fn (User $user, string $targetDate, ReadingPlanStatus $status): ReadingPlan => ReadingPlan::factory()
+            ->for($user)
+            ->create(['target_date' => $targetDate, 'status' => $status]);
+
+        // 自分の計画（今日は 2026-01-10）
+        $threeDaysBefore = $create($user, '2026-01-13', ReadingPlanStatus::InProgress);  // 3日前の通知
+        $dueToday = $create($user, '2026-01-10', ReadingPlanStatus::InProgress);         // 当日の通知、進行中のまま
+        $expiresAndNotified = $create($user, '2026-01-07', ReadingPlanStatus::InProgress); // 期限切れになり、3日後の通知
+        $expiresOnly = $create($user, '2026-01-09', ReadingPlanStatus::InProgress);      // 期限切れになるが、通知なし
+        $completed = $create($user, '2026-01-13', ReadingPlanStatus::Completed);         // 3日前に当たるが完了なので何もしない
+        $alreadyExpired = $create($user, '2026-01-05', ReadingPlanStatus::Expired);      // 何もしない
+
+        // 他人の計画
+        $otherDueToday = $create($otherUser, '2026-01-10', ReadingPlanStatus::InProgress);     // 当日の通知
+        $otherExpired = $create($otherUser, '2026-01-07', ReadingPlanStatus::Expired);         // 3日後の通知
+        $otherCompleted = $create($otherUser, '2026-01-07', ReadingPlanStatus::Completed);     // 3日後に当たるが完了なので何もしない
+
+        $this->artisan('reading-plans:run-daily')
+            ->expectsOutput('期限切れに変更：2件 / 通知を送信：5件')
+            ->assertSuccessful();
+
+        // 状態：期日を過ぎた進行中の2件だけが期限切れになる
+        $this->assertSame(ReadingPlanStatus::InProgress, $threeDaysBefore->fresh()->status);
+        $this->assertSame(ReadingPlanStatus::InProgress, $dueToday->fresh()->status);
+        $this->assertSame(ReadingPlanStatus::Expired, $expiresAndNotified->fresh()->status);
+        $this->assertSame(ReadingPlanStatus::Expired, $expiresOnly->fresh()->status);
+        $this->assertSame(ReadingPlanStatus::Completed, $completed->fresh()->status);
+        $this->assertSame(ReadingPlanStatus::Expired, $alreadyExpired->fresh()->status);
+        $this->assertSame(ReadingPlanStatus::InProgress, $otherDueToday->fresh()->status);
+        $this->assertSame(ReadingPlanStatus::Expired, $otherExpired->fresh()->status);
+        $this->assertSame(ReadingPlanStatus::Completed, $otherCompleted->fresh()->status);
+
+        // 通知：計画 ID => タイミング が、それぞれの計画の持ち主にだけ届く
+        $this->assertSame([
+            $threeDaysBefore->id => 'three_days_before',
+            $dueToday->id => 'on_due_date',
+            $expiresAndNotified->id => 'three_days_after',
+        ], $this->sentTimings($user));
+        $this->assertSame([
+            $otherDueToday->id => 'on_due_date',
+            $otherExpired->id => 'three_days_after',
+        ], $this->sentTimings($otherUser));
+    }
+
+    /**
+     * ユーザーに届いた通知を、計画 ID => タイミング の形（計画 ID 順）で返す。
+     *
+     * @return array<int, string>
+     */
+    private function sentTimings(User $user): array
+    {
+        return $user->notifications()->get()
+            ->mapWithKeys(fn ($notification) => [$notification->data['plan_id'] => $notification->data['timing']])
+            ->sortKeys()
+            ->all();
+    }
+
+    // ---------------------------------------------------------------
     // Schedule
     // ---------------------------------------------------------------
 
