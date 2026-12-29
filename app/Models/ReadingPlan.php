@@ -27,13 +27,17 @@ class ReadingPlan extends Model
         'completed_at' => 'datetime',
     ];
 
-    // 計画を立てたユーザー（reading_plans.user_id -> users.id）のリレーション
+    /**
+     * 計画を立てたユーザー（reading_plans.user_id -> users.id）のリレーション
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    // 計画の対象書籍（reading_plans.book_id -> books.id）のリレーション
+    /**
+     * 計画の対象書籍（reading_plans.book_id -> books.id）のリレーション
+     */
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);

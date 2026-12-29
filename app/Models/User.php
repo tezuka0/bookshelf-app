@@ -45,31 +45,41 @@ class User extends Authenticatable
         'password' => 'hashed',
     ];
 
-    // ユーザーが登録した書籍(users.id -> books.user_id)のリレーション
+    /**
+     * ユーザーが登録した書籍(users.id -> books.user_id)のリレーション
+     */
     public function books(): HasMany
     {
         return $this->hasMany(Book::class);
     }
 
-    // ユーザーが投稿したレビュー(users.id -> reviews.user_id)のリレーション
+    /**
+     * ユーザーが投稿したレビュー(users.id -> reviews.user_id)のリレーション
+     */
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
     }
 
-    // ユーザーがお気に入りした書籍（中間テーブル　favorites）とのリレーション
+    /**
+     * ユーザーがお気に入りした書籍（中間テーブル　favorites）とのリレーション
+     */
     public function favoriteBooks(): BelongsToMany
     {
         return $this->belongsToMany(Book::class, 'favorites')->withTimestamps();
     }
 
-    // ユーザーがいいねしたレビュー（中間テーブル　review_likes）とのリレーション
+    /**
+     * ユーザーがいいねしたレビュー（中間テーブル　review_likes）とのリレーション
+     */
     public function likedReviews(): BelongsToMany
     {
         return $this->belongsToMany(Review::class, 'review_likes')->withTimestamps();
     }
 
-    // 読書計画(users.id -> reading_plans.user_id)のリレーション
+    /**
+     * 読書計画(users.id -> reading_plans.user_id)のリレーション
+     */
     public function readingPlans(): HasMany
     {
         return $this->hasMany(ReadingPlan::class);
