@@ -18,19 +18,25 @@ class Review extends Model
         'comment',
     ];
 
-    // レビューの投稿者（reviews.user_id -> users.id）のリレーション
+    /**
+     * レビューの投稿者（reviews.user_id -> users.id）のリレーション
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    // レビューが属する書籍（reviews.book_id -> books.id）のリレーション
+    /**
+     * レビューが属する書籍（reviews.book_id -> books.id）のリレーション
+     */
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);
     }
 
-    // レビューとユーザーの中間テーブル（review_likes）とのリレーション
+    /**
+     * レビューとユーザーの中間テーブル（review_likes）とのリレーション
+     */
     public function likedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'review_likes')->withTimestamps();

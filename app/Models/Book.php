@@ -27,31 +27,41 @@ class Book extends Model
         'published_date' => 'date',
     ];
 
-    // 登録者(books.user_id -> users.id)のリレーション
+    /**
+     * 登録者(books.user_id -> users.id)のリレーション
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    // ジャンル（中間テーブル　book_genre）とのリレーション
+    /**
+     * ジャンル（中間テーブル　book_genre）とのリレーション
+     */
     public function genres(): BelongsToMany
     {
         return $this->belongsToMany(Genre::class)->withTimestamps();
     }
 
-    // レビュー（reviews.book_id -> books.id）のリレーション
+    /**
+     * レビュー（reviews.book_id -> books.id）のリレーション
+     */
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
     }
 
-    // この書籍をお気に入りしたユーザー（中間テーブル　favorites）とのリレーション
+    /**
+     * この書籍をお気に入りしたユーザー（中間テーブル　favorites）とのリレーション
+     */
     public function favoritedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'favorites')->withTimestamps();
     }
 
-    // 読書計画（reading_plans）とのリレーション
+    /**
+     * 読書計画（reading_plans）とのリレーション
+     */
     public function readingPlans(): HasMany
     {
         return $this->hasMany(ReadingPlan::class);

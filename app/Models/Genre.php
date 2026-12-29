@@ -14,7 +14,9 @@ class Genre extends Model
         'name',
     ];
 
-    // 書籍（中間テーブル　book_genre）とのリレーション
+    /**
+     * 書籍（中間テーブル　book_genre）とのリレーション
+     */
     public function books(): BelongsToMany
     {
         return $this->belongsToMany(Book::class)->withTimestamps();
