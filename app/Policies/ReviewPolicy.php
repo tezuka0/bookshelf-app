@@ -8,7 +8,11 @@ use App\Models\User;
 class ReviewPolicy
 {
     /**
-     * Determine whether the user can update the model.
+     * レビューの編集・更新：投稿者本人のみ。
+     *
+     * @param  User  $user  ログインユーザー
+     * @param  Review  $review  更新するレビュー
+     * @return bool 投稿者本人なら true
      */
     public function update(User $user, Review $review): bool
     {
@@ -17,7 +21,11 @@ class ReviewPolicy
     }
 
     /**
-     * Determine whether the user can delete the model.
+     * レビューの削除：投稿者本人のみ。
+     *
+     * @param  User  $user  ログインユーザー
+     * @param  Review  $review  削除するレビュー
+     * @return bool 投稿者本人なら true
      */
     public function delete(User $user, Review $review): bool
     {

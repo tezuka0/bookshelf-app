@@ -17,6 +17,9 @@ class ReadingPlanController extends Controller
 {
     /**
      * ログインユーザーの読書計画の一覧。status で絞り込める。
+     *
+     * @param  Request  $request  絞り込む状態（status）を含むリクエスト
+     * @return View 読書計画一覧画面
      */
     public function index(Request $request): View
     {
@@ -39,6 +42,8 @@ class ReadingPlanController extends Controller
 
     /**
      * 読書計画の作成フォーム。
+     *
+     * @return View 読書計画作成画面
      */
     public function create(): View
     {
@@ -49,6 +54,9 @@ class ReadingPlanController extends Controller
 
     /**
      * 読書計画を登録する。
+     *
+     * @param  StoreReadingPlanRequest  $request  入力チェック済みの書籍と期日
+     * @return RedirectResponse 読書計画一覧画面へのリダイレクト
      */
     public function store(StoreReadingPlanRequest $request): RedirectResponse
     {
@@ -60,6 +68,9 @@ class ReadingPlanController extends Controller
 
     /**
      * 読書計画の編集フォーム（本人のみ。完了した計画は 403）。
+     *
+     * @param  ReadingPlan  $readingPlan  編集する読書計画
+     * @return View 読書計画編集画面
      */
     public function edit(ReadingPlan $readingPlan): View
     {
@@ -69,10 +80,16 @@ class ReadingPlanController extends Controller
     }
 
     /**
-     * 期日を更新する（認可は UpdateReadingPlanRequest で確認済み）。
+     * 期日を更新する（本人のみ。完了した計画は 403）。
+     *
+     * @param  UpdateReadingPlanRequest  $request  入力チェック済みの期日
+     * @param  ReadingPlan  $readingPlan  更新する読書計画
+     * @return RedirectResponse 読書計画一覧画面へのリダイレクト
      */
     public function update(UpdateReadingPlanRequest $request, ReadingPlan $readingPlan): RedirectResponse
     {
+        $this->authorize('update', $readingPlan);
+
         // 期日は今日以降なので、期限切れだった計画も進行中に戻す
         $readingPlan->update([
             'target_date' => $request->validated('target_date'),
@@ -85,6 +102,9 @@ class ReadingPlanController extends Controller
 
     /**
      * 読書計画を読了にする（本人のみ。完了した計画は 403）。
+     *
+     * @param  ReadingPlan  $readingPlan  読了にする読書計画
+     * @return RedirectResponse 読書計画一覧画面へのリダイレクト
      */
     public function complete(ReadingPlan $readingPlan): RedirectResponse
     {
@@ -101,6 +121,9 @@ class ReadingPlanController extends Controller
 
     /**
      * 読書計画と、その計画のリマインダー通知を削除する（本人のみ）。
+     *
+     * @param  ReadingPlan  $readingPlan  削除する読書計画
+     * @return RedirectResponse 読書計画一覧画面へのリダイレクト
      */
     public function destroy(ReadingPlan $readingPlan): RedirectResponse
     {

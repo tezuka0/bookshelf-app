@@ -9,6 +9,8 @@ class RankingController extends Controller
 {
     /**
      * 書籍の評価ランキング TOP 10 を表示する。
+     *
+     * @return View ランキング画面
      */
     public function index(): View
     {

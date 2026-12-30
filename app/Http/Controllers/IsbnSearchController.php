@@ -14,6 +14,9 @@ class IsbnSearchController extends Controller
 
     /**
      * ISBN で Google Books API を検索し、書籍情報を JSON で返す（登録・編集フォームの自動入力用）。
+     *
+     * @param  string  $isbn  検索する ISBN（13桁の数字）
+     * @return JsonResponse 書籍情報、またはエラーメッセージ（422・404・502）
      */
     public function show(string $isbn): JsonResponse
     {

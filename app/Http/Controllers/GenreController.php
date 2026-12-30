@@ -12,6 +12,8 @@ class GenreController extends Controller
 {
     /**
      * ジャンル一覧を、紐付く書籍数（books_count）つきで全件表示する。
+     *
+     * @return View ジャンル一覧画面
      */
     public function index(): View
     {
@@ -24,6 +26,8 @@ class GenreController extends Controller
 
     /**
      * ジャンル登録画面を表示する。
+     *
+     * @return View ジャンル登録画面
      */
     public function create(): View
     {
@@ -32,6 +36,9 @@ class GenreController extends Controller
 
     /**
      * ジャンルを登録する。
+     *
+     * @param  StoreGenreRequest  $request  入力チェック済みのジャンル名
+     * @return RedirectResponse ジャンル一覧画面へのリダイレクト
      */
     public function store(StoreGenreRequest $request): RedirectResponse
     {
@@ -44,6 +51,9 @@ class GenreController extends Controller
 
     /**
      * ジャンルに属する書籍を表示する。
+     *
+     * @param  Genre  $genre  表示するジャンル
+     * @return View ジャンル詳細画面
      */
     public function show(Genre $genre): View
     {
@@ -60,6 +70,9 @@ class GenreController extends Controller
 
     /**
      * ジャンル編集画面を表示する。
+     *
+     * @param  Genre  $genre  編集するジャンル
+     * @return View ジャンル編集画面
      */
     public function edit(Genre $genre): View
     {
@@ -68,6 +81,10 @@ class GenreController extends Controller
 
     /**
      * ジャンルを更新する。
+     *
+     * @param  UpdateGenreRequest  $request  入力チェック済みのジャンル名
+     * @param  Genre  $genre  更新するジャンル
+     * @return RedirectResponse ジャンル一覧画面へのリダイレクト
      */
     public function update(UpdateGenreRequest $request, Genre $genre): RedirectResponse
     {
@@ -80,6 +97,9 @@ class GenreController extends Controller
 
     /**
      * ジャンルを削除する。書籍が紐付いているときは削除しない。
+     *
+     * @param  Genre  $genre  削除するジャンル
+     * @return RedirectResponse ジャンル一覧画面へのリダイレクト
      */
     public function destroy(Genre $genre): RedirectResponse
     {
