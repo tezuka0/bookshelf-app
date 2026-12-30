@@ -22,6 +22,9 @@ class BookController extends Controller
 
     /**
      * 書籍一覧を返す。keyword・genre_id で絞り込み、per_page で件数を変えられる。
+     *
+     * @param  IndexBookRequest  $request  入力チェック済みの検索条件（keyword・genre_id・page・per_page）
+     * @return AnonymousResourceCollection 書籍一覧の JSON（data・links・meta）
      */
     public function index(IndexBookRequest $request): AnonymousResourceCollection
     {
@@ -53,6 +56,9 @@ class BookController extends Controller
 
     /**
      * 書籍を登録する（201）。
+     *
+     * @param  StoreBookRequest  $request  入力チェック済みの書籍情報
+     * @return JsonResponse 登録した書籍の JSON（201）
      */
     public function store(StoreBookRequest $request): JsonResponse
     {
@@ -73,6 +79,9 @@ class BookController extends Controller
 
     /**
      * 書籍1件を、ジャンル・レビュー（投稿者つき）付きで返す。
+     *
+     * @param  Book  $book  取得する書籍
+     * @return BookResource レビューを含む書籍の JSON
      */
     public function show(Book $book): BookResource
     {
@@ -83,6 +92,10 @@ class BookController extends Controller
 
     /**
      * 書籍を更新する（200）。
+     *
+     * @param  UpdateBookRequest  $request  入力チェック済みの書籍情報
+     * @param  Book  $book  更新する書籍
+     * @return BookResource 更新した書籍の JSON
      */
     public function update(UpdateBookRequest $request, Book $book): BookResource
     {
@@ -100,6 +113,9 @@ class BookController extends Controller
 
     /**
      * 書籍を削除する（204）。レビュー・ジャンルの紐付けなどは cascade で消える。
+     *
+     * @param  Book  $book  削除する書籍
+     * @return Response 本文なしのレスポンス（204）
      */
     public function destroy(Book $book): Response
     {
@@ -112,6 +128,9 @@ class BookController extends Controller
 
     /**
      * BookResource が使うジャンル・平均評価・レビュー件数を読み込む。
+     *
+     * @param  Book  $book  関連データを読み込む書籍
+     * @return Book 関連データを読み込んだ書籍
      */
     private function loadForResource(Book $book): Book
     {

@@ -13,6 +13,10 @@ class ReviewLikeController extends Controller
      * belongsToMany（User::likedReviews）の toggle() で切り替えるので、
      * ログインユーザー本人の分だけが操作される。
      * フラッシュメッセージは出さず、ボタン表示の変化で示して元の画面に戻る。
+     *
+     * @param  Request  $request  ログインユーザーを含むリクエスト
+     * @param  Review  $review  いいねを切り替えるレビュー
+     * @return RedirectResponse 元の画面へのリダイレクト
      */
     public function toggle(Request $request, Review $review): RedirectResponse
     {

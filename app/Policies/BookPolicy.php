@@ -8,7 +8,11 @@ use App\Models\User;
 class BookPolicy
 {
     /**
-     * Determine whether the user can update the model.
+     * 書籍の編集・更新：登録者本人のみ。
+     *
+     * @param  User  $user  ログインユーザー
+     * @param  Book  $book  更新する書籍
+     * @return bool 登録者本人なら true
      */
     public function update(User $user, Book $book): bool
     {
@@ -17,7 +21,11 @@ class BookPolicy
     }
 
     /**
-     * Determine whether the user can delete the model.
+     * 書籍の削除：登録者本人のみ。
+     *
+     * @param  User  $user  ログインユーザー
+     * @param  Book  $book  削除する書籍
+     * @return bool 登録者本人なら true
      */
     public function delete(User $user, Book $book): bool
     {

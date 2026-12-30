@@ -11,6 +11,9 @@ class FavoriteController extends Controller
 {
     /**
      * ログインユーザーのお気に入り一覧を表示する（お気に入りした新しい順）。
+     *
+     * @param  Request  $request  ログインユーザーを含むリクエスト
+     * @return View お気に入り一覧画面
      */
     public function index(Request $request): View
     {
@@ -29,6 +32,10 @@ class FavoriteController extends Controller
      * belongsToMany（User::favoriteBooks）の toggle() で切り替えるので、
      * ログインユーザー本人の分だけが操作される。
      * フラッシュメッセージは出さず、ボタン表示の変化で示して元の画面に戻る。
+     *
+     * @param  Request  $request  ログインユーザーを含むリクエスト
+     * @param  Book  $book  お気に入りを切り替える書籍
+     * @return RedirectResponse 元の画面へのリダイレクト
      */
     public function toggle(Request $request, Book $book): RedirectResponse
     {

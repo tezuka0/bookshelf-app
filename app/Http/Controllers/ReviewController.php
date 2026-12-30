@@ -14,6 +14,10 @@ class ReviewController extends Controller
     /**
      * レビューを投稿し、書籍詳細画面へ戻る。
      * バリデーションエラー時は FormRequest により入力を保持して書籍詳細へ戻る。
+     *
+     * @param  StoreReviewRequest  $request  入力チェック済みの評価とコメント
+     * @param  Book  $book  レビューする書籍
+     * @return RedirectResponse 書籍詳細画面へのリダイレクト
      */
     public function store(StoreReviewRequest $request, Book $book): RedirectResponse
     {
@@ -29,6 +33,9 @@ class ReviewController extends Controller
 
     /**
      * レビュー編集フォーム（投稿者本人のみ。他人は 403）。
+     *
+     * @param  Review  $review  編集するレビュー
+     * @return View レビュー編集画面
      */
     public function edit(Review $review): View
     {
@@ -41,6 +48,10 @@ class ReviewController extends Controller
 
     /**
      * レビューを更新し、書籍詳細画面へ戻る（投稿者本人のみ。他人は 403）。
+     *
+     * @param  UpdateReviewRequest  $request  入力チェック済みの評価とコメント
+     * @param  Review  $review  更新するレビュー
+     * @return RedirectResponse 書籍詳細画面へのリダイレクト
      */
     public function update(UpdateReviewRequest $request, Review $review): RedirectResponse
     {
@@ -56,6 +67,9 @@ class ReviewController extends Controller
     /**
      * レビューを削除し、書籍詳細画面へ戻る（投稿者本人のみ。他人は 403）。
      * いいね（review_likes）は外部キーの cascadeOnDelete で一緒に消える。
+     *
+     * @param  Review  $review  削除するレビュー
+     * @return RedirectResponse 書籍詳細画面へのリダイレクト
      */
     public function destroy(Review $review): RedirectResponse
     {
