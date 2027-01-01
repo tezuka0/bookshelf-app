@@ -190,6 +190,31 @@ class RunDailyReadingPlansTest extends TestCase
         ], $this->sentTimings($otherUser));
     }
 
+    // 毎日1回ずつ実行しても、1つの計画に届く通知は、3つのタイミングで1回ずつになる
+    public function test_each_reminder_is_sent_once_when_run_every_day(): void
+    {
+        $plan = ReadingPlan::factory()->create(['target_date' => '2026-01-15']);
+        $sent = [];
+
+        // 期日の5日前（1/10）から、5日後（1/20）まで
+        foreach (range(10, 20) as $day) {
+            $this->travelTo(Carbon::parse("2026-01-{$day} 20:00:00"));
+            $this->artisan('reading-plans:run-daily')->assertSuccessful();
+
+            $timings = $plan->user->notifications()->whereDate('created_at', today())->get()->pluck('data.timing')->all();
+            if ($timings !== []) {
+                $sent[$day] = $timings;
+            }
+        }
+
+        $this->assertSame([
+            12 => ['three_days_before'],
+            15 => ['on_due_date'],
+            18 => ['three_days_after'],
+        ], $sent);
+        $this->assertSame(ReadingPlanStatus::Expired, $plan->fresh()->status);
+    }
+
     /**
      * ユーザーに届いた通知を、計画 ID => タイミング の形（計画 ID 順）で返す。
      *
